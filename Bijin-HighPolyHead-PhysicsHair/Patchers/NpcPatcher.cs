@@ -18,7 +18,7 @@ namespace BijinAIOPathcer.Patchers
             HashSet<string> handledNpc = [];
             HashSet<string> skipMods = Program.settings.Value.ModsToSkip.Split(";").Select(s => s.Trim()).ToHashSet();
             
-            if (Program.settings.Value.UseYourSkin || Program.settings.Value.UseYourSkinNormalMap)
+            if (Program.settings.Value.UseYourSkin || Program.settings.Value.UseYourSkinNormalMap || Program.settings.Value.DontUsePhysics)
             {
                 if (Program.settings.Value.HeadMeshOutput.Equals(""))
                 {
@@ -45,47 +45,50 @@ namespace BijinAIOPathcer.Patchers
                 string npcName = context.EditorID!.Replace("BodyArmor", "");
                 if (!handledNpc.Contains(npcName))
                 {
-                    ArmorAddon hair = new(state.PatchMod);
-
-                    BodyTemplate bodyt = new()
+                    if (!Program.settings.Value.DontUsePhysics)
                     {
-                        ArmorType = ArmorType.Clothing,
-                        FirstPersonFlags = BipedObjectFlag.Hair
-                    };
+                        ArmorAddon hair = new(state.PatchMod);
+
+                        BodyTemplate bodyt = new()
+                        {
+                            ArmorType = ArmorType.Clothing,
+                            FirstPersonFlags = BipedObjectFlag.Hair
+                        };
 
 
-                    hair.EditorID = npcName + "HairAA";
-                    hair.BodyTemplate = bodyt;
-                    hair.Race = Constants.defaultRace;
+                        hair.EditorID = npcName + "HairAA";
+                        hair.BodyTemplate = bodyt;
+                        hair.Race = Constants.defaultRace;
 
-                    Model nif = new();
-                    string FilePath = "actors\\character\\" + npcName + "\\hair\\" + npcName + "Hair_1.nif";
-                    if (npcName == "IdgrodTY"){
-                        FilePath = "actors\\character\\Idgrod the younger\\hair\\IdgrodTheYoungerHair_1.nif";
+                        Model nif = new();
+                        string FilePath = "actors\\character\\" + npcName + "\\hair\\" + npcName + "Hair_1.nif";
+                        if (npcName == "IdgrodTY"){
+                            FilePath = "actors\\character\\Idgrod the younger\\hair\\IdgrodTheYoungerHair_1.nif";
+                        }
+                        if (File.Exists(Constants.BasePath + FilePath))
+                        {
+                            nif.File = FilePath;
+                            hair.WeightSliderEnabled = new GenderedItem<bool>(false, true);
+                        }
+                        else
+                        {
+                            Console.WriteLine("\n================== Error ===================\n");
+                            Console.WriteLine("No "+ npcName +" hair file detected. Please check whether the path exists.");
+                            Console.WriteLine("Path: Data\\meshes\\" + FilePath);
+                            Console.WriteLine("\n");
+                            throw new Exception();
+                        }
+
+                        hair.WorldModel = new GenderedItem<Model?>(null, nif);
+                        hair.AdditionalRaces.AddRange(Constants.additionalRaces);
+                        state.PatchMod.ArmorAddons.Add(hair);
+
+                        Armor armor = state.PatchMod.Armors.GetOrAddAsOverride(context);
+                        armor.BodyTemplate!.FirstPersonFlags |= BipedObjectFlag.Hair;
+                        armor.Armature.Add(new FormLink<IArmorAddonGetter>(new FormKey(state.PatchMod.ModKey, hair.FormKey.ID)));
                     }
-                    if (File.Exists(Constants.BasePath + FilePath))
-                    {
-                        nif.File = FilePath;
-                        hair.WeightSliderEnabled = new GenderedItem<bool>(false, true);
-                    }
-                    else
-                    {
-                        Console.WriteLine("\n================== Error ===================\n");
-                        Console.WriteLine("No "+ npcName +" hair file detected. Please check whether the path exists.");
-                        Console.WriteLine("Path: Data\\meshes\\" + FilePath);
-                        Console.WriteLine("\n");
-                        throw new Exception();
-                    }
 
-                    hair.WorldModel = new GenderedItem<Model?>(null, nif);
-                    hair.AdditionalRaces.AddRange(Constants.additionalRaces);
-                    state.PatchMod.ArmorAddons.Add(hair);
-
-                    Armor armor = state.PatchMod.Armors.GetOrAddAsOverride(context);
-                    armor.BodyTemplate!.FirstPersonFlags |= BipedObjectFlag.Hair;
-                    armor.Armature.Add(new FormLink<IArmorAddonGetter>(new FormKey(state.PatchMod.ModKey, hair.FormKey.ID)));
-
-                    if (Program.settings.Value.UseYourSkin)
+                    if (Program.settings.Value.UseYourSkin || Program.settings.Value.DontUsePhysics)
                     {
                         string fileName = record.FormKey.IDString().PadLeft(8, '0');
                         string modName = record.FormKey.ModKey.ToString();
@@ -116,21 +119,45 @@ namespace BijinAIOPathcer.Patchers
                         NifFile nifFile = new();
                         nifFile.Load(BasePath + filePath);
 
-                        BSDynamicTriShape shape = nifFile.FindBlockByName<BSDynamicTriShape>(npcName + "HeadHP");
-                        if (shape == null)
-                        {
-                           continue;
-                        }
-                        BSLightingShaderProperty shaderProperty = (BSLightingShaderProperty)nifFile.GetBlock(shape.ShaderPropertyRef);
-                        BSShaderTextureSet textureSet = nifFile.GetBlock(shaderProperty.TextureSetRef);
+                        if (Program.settings.Value.UseYourSkin){
+                            BSDynamicTriShape shape = nifFile.FindBlockByName<BSDynamicTriShape>(npcName + "HeadHP");
+                            if (shape == null)
+                            {
+                            continue;
+                            }
+                            BSLightingShaderProperty shaderProperty = (BSLightingShaderProperty)nifFile.GetBlock(shape.ShaderPropertyRef);
+                            BSShaderTextureSet textureSet = nifFile.GetBlock(shaderProperty.TextureSetRef);
 
-                        textureSet.Textures[0].Content = "textures\\actors\\character\\female\\FemaleHead.dds";
-                        textureSet.Textures[2].Content = "textures\\actors\\character\\female\\FemaleHead_sk.dds";
-                        textureSet.Textures[7].Content = "textures\\actors\\character\\female\\FemaleHead_S.dds";
-                        if (Program.settings.Value.UseYourSkinNormalMap)
-                        {
-                           textureSet.Textures[1].Content = "textures\\actors\\character\\female\\FemaleHead_msn.dds";
+                            textureSet.Textures[0].Content = "textures\\actors\\character\\female\\FemaleHead.dds";
+                            textureSet.Textures[2].Content = "textures\\actors\\character\\female\\FemaleHead_sk.dds";
+                            textureSet.Textures[7].Content = "textures\\actors\\character\\female\\FemaleHead_S.dds";
+                            if (Program.settings.Value.UseYourSkinNormalMap)
+                            {
+                            textureSet.Textures[1].Content = "textures\\actors\\character\\female\\FemaleHead_msn.dds";
+                            }
                         }
+
+                        if (Program.settings.Value.DontUsePhysics)
+                        {
+                            for (int i = nifFile.Blocks.Count - 1; i >= 0; i--)
+                            {
+                                if (nifFile.Blocks[i] is not BSTriShape shape)
+                                    continue;
+
+                                string shapeName = ((NiObjectNET)shape).Name.String ?? string.Empty;
+                                if (!shapeName.EndsWith("HairHP") && !shapeName.EndsWith("HairlineHP"))
+                                    continue;
+
+                                shape.Flags_ui = shape.Flags_ui & ~0x00000001u;
+
+                                BSShaderProperty shader = nifFile.GetBlock<BSShaderProperty>(shape.ShaderPropertyRef);
+                                if (shader is BSLightingShaderProperty lsp)
+                                {
+                                    lsp.Alpha = 1;
+                                }
+                            }
+                        }
+
                         string path = Program.settings.Value.HeadMeshOutput.TrimEnd('\\') + "\\meshes\\" + filePath;
                         
                         nifFile.Save(path, Constants.SaveOptions);

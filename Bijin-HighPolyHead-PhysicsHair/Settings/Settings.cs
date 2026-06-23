@@ -15,6 +15,10 @@ namespace BijinAIOPathcer.Settings
         [SynthesisDescription("Effective when Use Your Skin is enabled")]
         public bool UseYourSkinNormalMap { get; set; } = false;
 
+        [SynthesisTooltip("Skip physics hair setup. Instead, patch HairHP/HairlineHP shapes in the head nif to be visible (remove hidden flag, set shader alpha to 1).")]
+        [SynthesisDescription("Skip physics hair setup. Instead, patch HairHP/HairlineHP shapes in the head nif to be visible (remove hidden flag, set shader alpha to 1).")]
+        public bool DontUsePhysics { get; set; } = false;
+
 
         [SynthesisTooltip("The output path must be specified when the “Use Your Skin” feature is enabled.")]
         [SynthesisDescription("The output path must be specified when the “Use Your Skin” feature is enabled.")]
